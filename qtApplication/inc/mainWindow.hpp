@@ -6,6 +6,7 @@
 
 class TopBar;
 class SideBar;
+class ServerClient;
 
 class MainWindow : public QMainWindow{
     Q_OBJECT
@@ -15,6 +16,7 @@ private:
     TopBar* topbar;
     SideBar* sidebar;
     QStackedWidget* stackedWidget;
+    ServerClient* serverClient;
 };
 
 #endif // MAINWINDOW_H

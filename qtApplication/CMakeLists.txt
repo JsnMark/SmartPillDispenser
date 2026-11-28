@@ -5,7 +5,7 @@ project(qtApplication VERSION 0.1 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # find_package(Qt6 6.8 REQUIRED COMPONENTS Quick)
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Quick)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Quick Network Charts)
 
 qt_standard_project_setup(REQUIRES 6.8)
 
@@ -17,6 +17,8 @@ qt_add_executable(qtApplication
     src/topBar.cpp
     inc/sideBar.hpp
     src/sideBar.cpp
+    inc/serverClient.hpp
+    src/serverClient.cpp
 
     inc/pages/page.hpp
     src/pages/mainPage.cpp
@@ -52,6 +54,8 @@ target_link_libraries(qtApplication
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
+    Qt6::Network
+    Qt6::Charts
 )
 
 include(GNUInstallDirs)

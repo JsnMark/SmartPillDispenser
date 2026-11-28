@@ -10,8 +10,12 @@
 #include "topBar.hpp"
 #include "mainPage.hpp"
 #include "devPage.hpp"
+#include "serverClient.hpp"
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent){
+    // one shared client; pages connect to its signals
+    serverClient = new ServerClient(this);
+
     // on heap since parents own them
     QWidget* central = new QWidget(this); // required to have a central widget
     QHBoxLayout* outer = new QHBoxLayout(central);
@@ -25,9 +29,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent){
     outer->addLayout(inner, 1);
 
     stackedWidget = new QStackedWidget();
-    MainPage* mainPage = new MainPage();
+    MainPage* mainPage = new MainPage(serverClient);
     stackedWidget->addWidget(mainPage);
-    DevPage* devPage = new DevPage();
+    DevPage* devPage = new DevPage(serverClient);
     stackedWidget->addWidget(devPage);
 
     connect(sidebar, &SideBar::pageSelected, this, [this](int i) {
@@ -43,4 +47,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent){
 
     setCentralWidget(central);
     resize(900, 600);
+
+    serverClient->start(1000); // poll every second
 }
