@@ -3,18 +3,16 @@
 #include "ultrasonic.h"
 #include "dispenser.h"
 #include "network.h"
+#include "credentials.h"
 
 static bool triggerArmed = true;
 static unsigned int closeReadingStreak = 0; // consecutive readings under TRIGGER_DISTANCE_CM
 static unsigned long lastPing = 0;
 
 void setup() {
-    Serial.begin(9600); 
+    Serial.begin(115200); 
     delay(1000);
-    for(int i = 2; i > 0; i--){
-        Serial.printf("Beginning init in %d\n", i);
-        delay(1000);
-    }
+    setupCredentials(PROVISION_WINDOW_MS); // blocks until WiFi/MQTT credentials exist in flash
     initUltrasonic();
     initStepper();
     initWifi();
@@ -63,6 +61,8 @@ static void handleUltraSonicSensor(unsigned long now){
 
 void loop() {
     unsigned long now = millis();
+    // PROVISION blocks, so don't take commands mid-turn (typed characters wait in the serial buffer)
+    if(!isDispensing()) pollConsole();
     handleUltraSonicSensor(now);
     // server connect/send can block, which would stall the stepper, so leave networking until the turn is done
     if(!isDispensing()) handleWifi(now);

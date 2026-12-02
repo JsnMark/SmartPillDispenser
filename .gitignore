@@ -50,3 +50,4 @@ Thumbs.db
 *.log
 # Server log files
 server/logs/
+server/previous_logs/

@@ -3,7 +3,8 @@
 #include <WiFiClientSecure.h>
 #include <PubSubClient.h>
 #include "config.h"
-#include "secrets.h"
+#include "ca_cert.h"
+#include "credentials.h"
 #include "ultrasonic.h"
 #include "network.h"
 
@@ -37,9 +38,9 @@ static const char* wifiStatusName(wl_status_t status){
 
 static void beginWifi(unsigned long now){
     lastWifiAttempt = now;
-    Serial.printf("Connecting to WiFi \"%s\"...\n", ssid);
+    Serial.printf("Connecting to WiFi \"%s\"...\n", creds.wifiSsid.c_str());
     WiFi.disconnect(); // abandon any attempt still in progress
-    WiFi.begin(ssid, password); // returns immediately; connection happens in the background
+    WiFi.begin(creds.wifiSsid.c_str(), creds.wifiPass.c_str()); // returns immediately; connection happens in the background
 }
 
 static const char* mqttStateName(int state){
@@ -58,6 +59,9 @@ static const char* mqttStateName(int state){
 }
 
 void initWifi(){
+    // don't let the WiFi driver keep its own copy of the password in flash: ours lives in NVS,
+    // so FORGET can erase it. Must be called before the driver starts.
+    WiFi.persistent(false);
     WiFi.mode(WIFI_STA);
     WiFi.setAutoReconnect(true);
     Serial.print("ESP32 MAC Address: ");
@@ -67,13 +71,14 @@ void initWifi(){
     WiFi.macAddress(mac);
     snprintf(mqttClientId, sizeof(mqttClientId), "pilldispenser-%02x%02x%02x", mac[3], mac[4], mac[5]);
 
-    if(strlen(mqtt_ca_cert) > 10){
-        secureClient.setCACert(mqtt_ca_cert);
+    if(strlen(MQTT_CA_CERT) > 10){
+        secureClient.setCACert(MQTT_CA_CERT);
     } else {
-        Serial.println("WARNING: no MQTT CA certificate in secrets.h, broker identity will NOT be verified");
+        Serial.println("WARNING: no MQTT CA certificate in ca_cert.h, broker identity will NOT be verified");
         secureClient.setInsecure();
     }
-    mqtt.setServer(mqtt_host, mqtt_port);
+    // PubSubClient keeps this pointer, so creds.mqttHost must not change after this
+    mqtt.setServer(creds.mqttHost.c_str(), MQTT_PORT);
     mqtt.setBufferSize(512); // default 256 is too tight for a 164-byte payload + topic + header
     mqtt.setKeepAlive(MQTT_KEEPALIVE_S);
     mqtt.setSocketTimeout(MQTT_SOCKET_TIMEOUT_S);
@@ -141,9 +146,9 @@ static bool ensureMqtt(unsigned long now){
     if(lastMqttAttempt != 0 && now - lastMqttAttempt < MQTT_RETRY_MS) return false;
     lastMqttAttempt = now;
 
-    Serial.printf("Connecting to MQTT broker %s:%u as %s...\n", mqtt_host, mqtt_port, mqttClientId);
+    Serial.printf("Connecting to MQTT broker %s:%u as %s...\n", creds.mqttHost.c_str(), MQTT_PORT, mqttClientId);
     // last will: if we drop off without saying goodbye, the broker publishes "offline" for us
-    bool ok = mqtt.connect(mqttClientId, mqtt_username, mqtt_password,
+    bool ok = mqtt.connect(mqttClientId, creds.mqttUser.c_str(), creds.mqttPass.c_str(),
                            TOPIC_STATUS, 1, true, "offline");
     if(!ok){
         int state = mqtt.state();
@@ -174,4 +179,22 @@ void handleWifi(unsigned long now){
     }
     Serial.printf("Published %u bytes to %s\n", sizeof(UltrasonicPayload), TOPIC_ULTRASONIC);
     payload_ready_flag = false;
+}
+
+void networkGoOffline(){
+    if(!mqtt.connected()) return;
+    // a clean disconnect tells the broker we left on purpose, so it does NOT send the last will: say it ourselves
+    mqtt.publish(TOPIC_STATUS, "offline", true);
+    mqtt.disconnect();
+}
+
+void printNetworkStatus(){
+    wl_status_t status = WiFi.status();
+    if(status == WL_CONNECTED){
+        Serial.printf("  WiFi          : connected, IP %s, RSSI %d dBm\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
+    } else {
+        Serial.printf("  WiFi          : %s\n", wifiStatusName(status));
+    }
+    Serial.printf("  MQTT          : %s (client id %s)\n",
+                  mqtt.connected() ? "connected" : mqttStateName(mqtt.state()), mqttClientId);
 }
