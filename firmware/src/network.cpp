@@ -7,12 +7,15 @@
 #include "credentials.h"
 #include "ultrasonic.h"
 #include "network.h"
+#include "secure_element.h"
 
 static WiFiClientSecure secureClient; // TLS socket underneath MQTT
 static PubSubClient mqtt(secureClient);
 
 static const char* TOPIC_ULTRASONIC = MQTT_TOPIC_BASE "/ultrasonic";
 static const char* TOPIC_STATUS     = MQTT_TOPIC_BASE "/status";
+static const char* TOPIC_SIG        = MQTT_TOPIC_BASE "/ultrasonic/sig";
+static const char* TOPIC_PUBKEY     = MQTT_TOPIC_BASE "/pubkey";
 static char mqttClientId[32]; // must be unique per device on the broker: built from the MAC
 
 #define NUM_PAYLOADS 2
@@ -77,6 +80,9 @@ void initWifi(){
         Serial.println("WARNING: no MQTT CA certificate in ca_cert.h, broker identity will NOT be verified");
         secureClient.setInsecure();
     }
+    // without these a broker that can't be reached blocks connect() silently for up to 30 s + 120 s
+    secureClient.setTimeout(TLS_CONNECT_TIMEOUT_S);
+    secureClient.setHandshakeTimeout(TLS_HANDSHAKE_TIMEOUT_S);
     // PubSubClient keeps this pointer, so creds.mqttHost must not change after this
     mqtt.setServer(creds.mqttHost.c_str(), MQTT_PORT);
     mqtt.setBufferSize(512); // default 256 is too tight for a 164-byte payload + topic + header
@@ -162,6 +168,9 @@ static bool ensureMqtt(unsigned long now){
     }
     Serial.println("Connected to MQTT broker");
     mqtt.publish(TOPIC_STATUS, "online", true); // retained, so the server sees it even if it subscribes later
+    if(secureElementReady()){
+        mqtt.publish(TOPIC_PUBKEY, devicePublicKeyHex(), true); // retained, so a verifier can always find it
+    }
     return true;
 }
 
@@ -179,6 +188,22 @@ void handleWifi(unsigned long now){
     }
     Serial.printf("Published %u bytes to %s\n", sizeof(UltrasonicPayload), TOPIC_ULTRASONIC);
     payload_ready_flag = false;
+
+    // sign the exact bytes just published, so the server can check they came from this chip unaltered
+    if(secureElementReady()){
+        char digestHex[65], sigHex[129];
+        if(signPayload((const uint8_t*)ready, sizeof(UltrasonicPayload), digestHex, sigHex)){
+            char sigMsg[256];
+            snprintf(sigMsg, sizeof(sigMsg), "{\"alg\":\"ES256\",\"sha256\":\"%s\",\"sig\":\"%s\"}", digestHex, sigHex);
+            if(mqtt.publish(TOPIC_SIG, sigMsg, false)){
+                Serial.printf("SIG %s\n", sigHex);
+            } else {
+                Serial.println("MQTT publish of signature failed");
+            }
+        } else {
+            Serial.println("SIG FAILED (ATECC608A did not sign)");
+        }
+    }
 }
 
 void networkGoOffline(){

@@ -4,6 +4,7 @@
 #include "dispenser.h"
 #include "network.h"
 #include "credentials.h"
+#include "secure_element.h"
 
 static bool triggerArmed = true;
 static unsigned int closeReadingStreak = 0; // consecutive readings under TRIGGER_DISTANCE_CM
@@ -15,6 +16,7 @@ void setup() {
     setupCredentials(PROVISION_WINDOW_MS); // blocks until WiFi/MQTT credentials exist in flash
     initUltrasonic();
     initStepper();
+    initSecureElement(); // before initWifi: the pubkey is published on the first broker connect
     initWifi();
 }
 

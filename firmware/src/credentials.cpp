@@ -2,6 +2,7 @@
 #include <Preferences.h>
 #include "credentials.h"
 #include "network.h"
+#include "secure_element.h"
 
 Credentials creds;
 
@@ -194,7 +195,7 @@ void setupCredentials(unsigned long windowMs){
 }
 
 static void printHelp(){
-    Serial.println("Commands: HELP | STATUS | PROVISION (new credentials, reboots) | FORGET (erase credentials, reboots)");
+    Serial.println("Commands: HELP | STATUS | PUBKEY | PROVISION (new credentials, reboots) | FORGET (erase credentials, reboots)");
 }
 
 static void handleCommand(String line){
@@ -205,6 +206,12 @@ static void handleCommand(String line){
     if(line == "STATUS"){
         printCredentials();
         printNetworkStatus();
+        printSecureElementStatus();
+        return;
+    }
+    if(line == "PUBKEY"){
+        if(!secureElementReady()){ Serial.println("No device key (ATECC608A missing or not provisioned)"); return; }
+        Serial.println(devicePublicKeyHex());
         return;
     }
     if(line == "PROVISION"){
