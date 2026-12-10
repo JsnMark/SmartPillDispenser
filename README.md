@@ -71,7 +71,7 @@ Notes:
 
 **Flash it:**
 1. Install the **PlatformIO** extension in VS Code, then open the `firmware` folder (or the workspace, see *Development Instructions* below).
-2. Connect the board over USB. Click **Upload** (→) in the PlatformIO status bar, then **Serial Monitor** (🔌). The monitor runs at 115200 baud. PlatformIO installs the libraries from `platformio.ini` on the first build.
+2. Connect the board over USB. Click **Upload** (→) in the PlatformIO status bar, then **Serial Monitor**. The monitor runs at 115200 baud. PlatformIO installs the libraries from `platformio.ini` on the first build.
 
 **Provision WiFi and broker credentials.** Credentials are never compiled in. You type them once over the serial monitor, and the board stores them in its flash.
 1. On the first boot the board sees that nothing is saved and asks for the WiFi SSID, the WiFi password, the MQTT host (the address from step 1), the MQTT username, and the MQTT password. The ESP32 only joins **2.4 GHz** networks.
@@ -124,7 +124,7 @@ IntelliSense for `qtApplication` comes from the **clangd** extension, not the Mi
 
 ### Build & run
 - **Build:** F7 (or the Build button in the status bar). Output goes to `qtApplication/build/<BuildType>/`.
-- **Run:** Shift+F5, or the ▶ button in the status bar.
+- **Run:** Shift+F5, or the play button in the status bar.
 - **Debug:** Run and Debug panel → "Debug Qt Application with cppdbg" (or "C++/QML" to also debug QML) → F5.
 
 ### Windows notes
