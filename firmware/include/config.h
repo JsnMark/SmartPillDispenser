@@ -30,7 +30,7 @@ constexpr float REARM_DISTANCE_CM = 7.0;
 // ---- ATECC608A secure element (Qwiic / I2C) ----
 // true: sign every ultrasonic payload with the chip (if it's connected and provisioned).
 // false: don't touch the chip or I2C at all; payloads are sent unsigned (server shows "verified": null).
-constexpr bool USE_ATECC608A = true;
+constexpr bool USE_ATECC608A = false;
 constexpr int I2C_SDA_PIN = 21;
 constexpr int I2C_SCL_PIN = 22;
 constexpr uint8_t ATECC608A_ADDR = 0x60;
